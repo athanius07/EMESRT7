@@ -1,0 +1,18 @@
+
+[functions]
+  node_bundler = "esbuild"
+  directory = "netlify/functions"
+
+[build]
+  publish = "site"
+  command = ""
+
+[[scheduled.functions]]
+  name = "refresh"
+  cron = "0 0 * * 1"
+
+[functions.emesrt]
+  included_files = []
+
+[functions.refresh]
+  included_files = []
