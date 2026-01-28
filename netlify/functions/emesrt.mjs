@@ -1,85 +1,155 @@
+// netlify/functions/emesrt.mjs
+// ESM function – safe CSV generator (no template strings)
 
 import { getStore } from '@netlify/blobs';
 
+// -------------------- Dataset --------------------
 const SOURCES = [
-  { jurisdiction:'South Africa (national)', country:'South Africa', category:'Government mandate', level:'9', year:2022,
-    vehicles:'Trackless Mobile Machinery (mining machines)',
-    doc:'DMRE – Chapter 8 MHSA Regulations (Level 9 vehicle intervention) – gazetted 21 Dec 2022',
-    source:'https://im-mining.com/2023/01/11/south-africas-dmre-puts-level-9-vehicle-intervention-for-collision-avoidance-in-mining-into-law/',
-    notes:'Mandates automatic intervention (slow-down/stop) when no action is taken to prevent potential collision, for underground and surface diesel-powered TMMs.' },
-  { jurisdiction:'Queensland (state)', country:'Australia', category:'Sub-national guidance', level:'7–9 (guidance)', year:2024,
-    vehicles:'Light vehicles & mining machines',
-    doc:'RSHQ Guidance Note QGN 27 – Collision Prevention (Rev. Apr 2024)',
-    source:'https://www.rshq.qld.gov.au/__data/assets/pdf_file/0007/1346821/qld-guidance-note-27.pdf',
-    notes:'Covers traffic management systems and collision avoidance technologies; not a Recognised Standard – advisory guidance only.' },
-  { jurisdiction:'New South Wales (state)', country:'Australia', category:'Sub-national guidance', level:'7–9 (guidance)', year:2014,
-    vehicles:'Light vehicles & mining machines',
-    doc:'MDG 2007 – Guideline for selection & implementation of collision management systems',
-    source:'https://www.resources.nsw.gov.au/sites/default/files/documents/mdg-2007-guideline-for-the-selection-and-implementation-of-collision-management-systems-for-mining-2014.pdf',
-    notes:'Foundational guideline for collision management systems. See also regulator compliance report (2022) & discussion paper (2023).'},
-  { jurisdiction:'New South Wales (state) – discussion & compliance', country:'Australia', category:'Sub-national guidance', level:'7–9 (discussion/guidance)', year:2022,
-    vehicles:'Light vehicles & mining machines',
-    doc:'Compliance priority report – Proximity awareness & collision avoidance (Open Cut Coal)',
-    source:'https://www.resources.nsw.gov.au/sites/default/files/2022-07/Compliance-priorities-report-proximity-awareness-and-collision-avoidance.pdf',
-    notes:'Regulator insights and recommendations; complements MDG 2007 and 2023 discussion paper.' },
-  { jurisdiction:'EMESRT – Vehicle Interaction 9-Layers of Defence', country:'—', category:'Industry framework', level:'7/8/9 – definitions', year:2025,
-    vehicles:'Light vehicles & mining machines',
-    doc:'EMESRT Vehicle Interaction 9-Layers of Defence Guide (2025)',
-    source:'https://www.emesrt.org/wp-content/uploads/EMESRT_VI_9-LayersOfDefenceGuide.pdf',
-    notes:'Defines levels: L7 Operator awareness; L8 Advisory; L9 Machine intervention.' },
-  { jurisdiction:'ICMM x EMESRT – Leading Sites / ICSV', country:'—', category:'Industry framework', level:'Availability of collision avoidance by 2025 (program goal)', year:2024,
-    vehicles:'Light vehicles & mining machines',
-    doc:'Vehicle Interaction Leading Sites Program (ICMM × EMESRT) – April 2024',
-    source:'https://www.emesrt.org/wp-content/uploads/20240322_ICMM_PrinciplesSuccessFactors.pdf',
-    notes:'Industry partnership to accelerate VI control effectiveness; part of ICMM ICSV initiative.' }
+  {
+    jurisdiction: 'South Africa (national)',
+    country: 'South Africa',
+    category: 'Government mandate',
+    level: '9',
+    year: 2022,
+    vehicles: 'Trackless Mobile Machinery (mining machines)',
+    doc: 'DMRE – Chapter 8 MHSA Regulations (Level 9 vehicle intervention) – gazetted 21 Dec 2022',
+    source: 'https://im-mining.com/2023/01/11/south-africas-dmre-puts-level-9-vehicle-intervention-for-collision-avoidance-in-mining-into-law/',
+    notes: 'Mandates automatic intervention (slow-down/stop) when no action is taken to prevent potential collision, for underground and surface diesel-powered TMMs.'
+  },
+  {
+    jurisdiction: 'Queensland (state)',
+    country: 'Australia',
+    category: 'Sub-national guidance',
+    level: '7–9 (guidance)',
+    year: 2024,
+    vehicles: 'Light vehicles & mining machines',
+    doc: 'RSHQ Guidance Note QGN 27 – Collision Prevention (Rev. Apr 2024)',
+    source: 'https://www.rshq.qld.gov.au/__data/assets/pdf_file/0007/1346821/qld-guidance-note-27.pdf',
+    notes: 'Covers traffic management systems and collision avoidance technologies; not a Recognised Standard – advisory guidance only.'
+  },
+  {
+    jurisdiction: 'New South Wales (state)',
+    country: 'Australia',
+    category: 'Sub-national guidance',
+    level: '7–9 (guidance)',
+    year: 2014,
+    vehicles: 'Light vehicles & mining machines',
+    doc: 'MDG 2007 – Guideline for selection & implementation of collision management systems',
+    source: 'https://www.resources.nsw.gov.au/sites/default/files/documents/mdg-2007-guideline-for-the-selection-and-implementation-of-collision-management-systems-for-mining-2014.pdf',
+    notes: 'Foundational guideline for collision management systems. See also regulator compliance report (2022) & discussion paper (2023).'
+  },
+  {
+    jurisdiction: 'New South Wales (state) – discussion & compliance',
+    country: 'Australia',
+    category: 'Sub-national guidance',
+    level: '7–9 (discussion/guidance)',
+    year: 2022,
+    vehicles: 'Light vehicles & mining machines',
+    doc: 'Compliance priority report – Proximity awareness & collision avoidance (Open Cut Coal)',
+    source: 'https://www.resources.nsw.gov.au/sites/default/files/2022-07/Compliance-priorities-report-proximity-awareness-and-collision-avoidance.pdf',
+    notes: 'Regulator insights and recommendations; complements MDG 2007 and 2023 discussion paper.'
+  },
+  {
+    jurisdiction: 'EMESRT – Vehicle Interaction 9-Layers of Defence',
+    country: '—',
+    category: 'Industry framework',
+    level: '7/8/9 – definitions',
+    year: 2025,
+    vehicles: 'Light vehicles & mining machines',
+    doc: 'EMESRT Vehicle Interaction 9-Layers of Defence Guide (2025)',
+    source: 'https://www.emesrt.org/wp-content/uploads/EMESRT_VI_9-LayersOfDefenceGuide.pdf',
+    notes: 'Defines levels: L7 Operator awareness; L8 Advisory; L9 Machine intervention.'
+  },
+  {
+    jurisdiction: 'ICMM x EMESRT – Leading Sites / ICSV',
+    country: '—',
+    category: 'Industry framework',
+    level: 'Availability of collision avoidance by 2025 (program goal)',
+    year: 2024,
+    vehicles: 'Light vehicles & mining machines',
+    doc: 'Vehicle Interaction Leading Sites Program (ICMM × EMESRT) – April 2024',
+    source: 'https://www.emesrt.org/wp-content/uploads/20240322_ICMM_PrinciplesSuccessFactors.pdf',
+    notes: 'Industry partnership to accelerate VI control effectiveness; part of ICMM ICSV initiative.'
+  }
 ];
+
 const EXTRA = [
-  { jurisdiction:'New South Wales (state) – discussion paper', country:'Australia', category:'Sub-national guidance', level:'7–9 (discussion)', year:2023,
-    vehicles:'Light vehicles & mining machines',
-    doc:'Discussion paper: Vehicle interaction controls in NSW mines (July 2023)',
-    source:'https://www.resources.nsw.gov.au/sites/default/files/2023-07/discussion-paper-vehicle-interaction-controls-in-nsw-mines.pdf',
-    notes:'Explores pathways to enhance vehicle interaction controls across NSW mines.' }
+  {
+    jurisdiction: 'New South Wales (state) – discussion paper',
+    country: 'Australia',
+    category: 'Sub-national guidance',
+    level: '7–9 (discussion)',
+    year: 2023,
+    vehicles: 'Light vehicles & mining machines',
+    doc: 'Discussion paper: Vehicle interaction controls in NSW mines (July 2023)',
+    source: 'https://www.resources.nsw.gov.au/sites/default/files/2023-07/discussion-paper-vehicle-interaction-controls-in-nsw-mines.pdf',
+    notes: 'Explores pathways to enhance vehicle interaction controls across NSW mines.'
+  }
 ];
-function esc(v){
-  v = (v==null?'':String(v)).replace(/"/g,'""').replace(/[
-]+/g,' ');
-  return '"'+v+'"';
+
+// -------------------- Helpers --------------------
+function esc(v) {
+  v = (v == null ? '' : String(v)).replace(/"/g, '""').replace(/[\r\n]+/g, ' ');
+  return '"' + v + '"';
 }
-function toCSV(items){
-  const header=['jurisdiction','country','category','level','vehicles','year','doc','source'];
-  const out=[header.join(',')];
-  for(const r of items){ out.push(header.map(k=>esc(r[k])).join(',')); }
-  return out.join('
-');
+function toCSV(items) {
+  const header = ['jurisdiction','country','category','level','vehicles','year','doc','source'];
+  const out = [header.join(',')];
+  for (const r of items) out.push(header.map(k => esc(r[k])).join(','));
+  return out.join('\n');
 }
-function filterItems(items,q){
-  return items.filter(r=>{
-    if(r.category==='Government mandate' && q.mandates!=='1') return false;
-    if(r.category==='Sub-national guidance' && q.subnational!=='1') return false;
-    if(r.category==='Industry framework' && q.frameworks!=='1') return false;
+function filterItems(items, q) {
+  return items.filter(r => {
+    if (r.category === 'Government mandate' && q.mandates !== '1') return false;
+    if (r.category === 'Sub-national guidance' && q.subnational !== '1') return false;
+    if (r.category === 'Industry framework' && q.frameworks !== '1') return false;
     return true;
   });
 }
-async function collect(){ return [...SOURCES, ...EXTRA]; }
-
-export const handler = async (event)=>{
-  try{
-    const q=Object.fromEntries(new URLSearchParams(event.rawQuery||''));
-    const useCached=q.cached!=='0';
-    const store=getStore({name:'emesrt-l7l8l9'});
-    const blobKey='dataset.json';
-    const changeKey='changelog.txt';
-    let items, generated, changelog='';
-    if(useCached){
-      const cached=await store.get(blobKey,{type:'json'});
-      if(cached&&cached.items){items=cached.items; generated=cached.generated;}
-      const ch=await store.get(changeKey,{type:'text'}); if(ch) changelog=ch;
-    }
-    if(!items){ items=await collect(); generated=new Date().toISOString(); }
-    const filtered=filterItems(items,{mandates:q.mandates||'1', subnational:q.subnational||'1', frameworks:q.frameworks||'1'});
-    if((q.format||'json').toLowerCase()==='csv'){
-      return{statusCode:200, headers:{'content-type':'text/csv; charset=utf-8','cache-control':'no-store'}, body:toCSV(filtered)};
-    }
-    return{statusCode:200, headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store'}, body:JSON.stringify({generated, rows:filtered.length, items:filtered, changelog})};
-  }catch(e){ return{statusCode:500, body:JSON.stringify({error:e.message, stack:e.stack})}; }
+async function collect() {
+  return [...SOURCES, ...EXTRA];
 }
+
+// -------------------- Handler --------------------
+export const handler = async (event) => {
+  try {
+    const q = Object.fromEntries(new URLSearchParams(event.rawQuery || ''));
+    const useCached = q.cached !== '0';
+
+    // Netlify Blobs store (safe to import; if env doesn’t have blobs the dependency pin covers it)
+    const store = getStore({ name: 'emesrt-l7l8l9' });
+    const blobKey = 'dataset.json';
+    const changeKey = 'changelog.txt';
+
+    let items, generated, changelog = '';
+
+    if (useCached) {
+      const cached = await store.get(blobKey, { type: 'json' });
+      if (cached && cached.items) { items = cached.items; generated = cached.generated; }
+      const ch = await store.get(changeKey, { type: 'text' }); if (ch) changelog = ch;
+    }
+    if (!items) { items = await collect(); generated = new Date().toISOString(); }
+
+    const filtered = filterItems(items, {
+      mandates: q.mandates || '1',
+      subnational: q.subnational || '1',
+      frameworks: q.frameworks || '1'
+    });
+
+    if ((q.format || 'json').toLowerCase() === 'csv') {
+      return {
+        statusCode: 200,
+        headers: { 'content-type': 'text/csv; charset=utf-8', 'cache-control': 'no-store' },
+        body: toCSV(filtered)
+      };
+    }
+    return {
+      statusCode: 200,
+      headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
+      body: JSON.stringify({ generated, rows: filtered.length, items: filtered, changelog })
+    };
+  } catch (e) {
+    return { statusCode: 500, body: JSON.stringify({ error: e.message, stack: e.stack }) };
+  }
+};
+``
